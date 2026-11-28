@@ -450,15 +450,28 @@ await c.put(new Request('https://dh-sw.local/last-push-endpoint'), new Response(
 } catch (e) { console.warn('[predict] rememberPushEndpoint failed:', e); }
 }
 
-async function setRideAlertUI(id) {
-const input = document.getElementById(`alert-input-${id}`);
-const statusEl = document.getElementById(`alert-status-${id}`);
-const threshold = Math.max(5, Math.min(180, parseInt(input?.value, 10) || 20));
-const r = ridesOf(park).find(x => x.id === id);
-if (!r) return;
-if (statusEl) statusEl.textContent = 'Setting up notifications…';
+// Reads this device's last-known push endpoint back out of Cache Storage
+// (written by rememberPushEndpoint() below and dh-sw.js's own copy). Used
+// by verifyRideAlertsHealth() to notice the browser swapped this device's
+// subscription out from under us even when pushsubscriptionchange never
+// fired for it (Safari doesn't always fire that event — a real WebKit gap,
+// not just a hypothetical one, which is why the Nov 18 rotation fix alone
+// wasn't the end of this bug class).
+async function recallPushEndpoint() {
+if (!('caches' in window)) return null;
 try {
-const sub = await ensurePushSubscription();
+const c = await caches.open('dh-push-endpoint');
+const res = await c.match(new Request('https://dh-sw.local/last-push-endpoint'));
+return res ? await res.text() : null;
+} catch (e) { return null; }
+}
+
+// Shared by setRideAlertUI() and verifyRideAlertsHealth()'s self-heal path —
+// both just need "make sure Supabase has this (park, ride, threshold) row
+// pointed at this subscription."
+async function upsertRideAlertRow(sub, parkKey, id, threshold) {
+const r = ridesOf(parkKey).find(x => x.id === id);
+if (!r) throw new Error('Unknown ride.');
 const res = await fetch(`${SUPABASE_URL}/rest/v1/ride_alerts`, {
 method: 'POST',
 headers: {
@@ -470,7 +483,7 @@ Prefer: 'resolution=merge-duplicates,return=minimal'
 body: JSON.stringify({
 endpoint: sub.endpoint,
 subscription: sub.toJSON(),
-park,
+park: parkKey,
 ride_id: id,
 qt: r.qt,
 ride_name: r.name,
@@ -479,6 +492,116 @@ last_state: 'above'
 })
 });
 if (!res.ok) throw new Error(`Couldn't save the alert (Supabase ${res.status}).`);
+}
+
+async function deleteRideAlertsByEndpoint(endpoint) {
+try {
+await fetch(`${SUPABASE_URL}/rest/v1/ride_alerts?endpoint=eq.${encodeURIComponent(endpoint)}`, {
+method: 'DELETE',
+headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+});
+} catch (e) { console.warn('[predict] deleteRideAlertsByEndpoint failed:', e); }
+}
+
+// Every alert this device has set, across every park on this site —
+// predict.html's dl/dca and wdwpredict.html's mk/epcot/hs/ak share the same
+// localStorage, so a ride alert set from one shell is still "this device's
+// alert" when checked from the other. Read straight from localStorage since
+// the module-level `alerts` var only reflects the currently active tab.
+function allTrackedAlerts() {
+return PREDICT.parks.flatMap(p => {
+let a; try { a = JSON.parse(localStorage.getItem(`dh_ride_alerts_${p.key}`) || '{}'); } catch (e) { a = {}; }
+return Object.entries(a).map(([id, threshold]) => ({ park: p.key, id, threshold }));
+});
+}
+
+// The "🔔 Alert set" badge in the ride modal is pure localStorage — it has
+// no idea whether the real browser subscription is still alive. That's
+// exactly how alerts can go silent with zero warning: iOS revokes
+// notification permission, evicts the installed app's subscription, or the
+// pushsubscriptionchange-based rotation fix (dh-sw.js) itself never fires or
+// fails partway through — and the app just keeps showing "Alert set"
+// forever regardless. Runs once per page load. Self-heals quietly when the
+// subscription merely went stale (permission is still granted); puts up a
+// banner only when it genuinely can't fix things itself (permission
+// revoked — nothing JS can do about that without the user's own tap).
+async function verifyRideAlertsHealth() {
+const tracked = allTrackedAlerts();
+if (!tracked.length) return;
+if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+
+if (Notification.permission === 'denied') {
+renderAlertHealthBanner(
+"Your Wait Alerts stopped working — notification permission for this app was turned off. Re-enable notifications for it in your phone/browser settings, then reopen the app.",
+null
+);
+return;
+}
+
+try {
+const reg = await navigator.serviceWorker.ready;
+const sub = await reg.pushManager.getSubscription();
+const lastKnown = await recallPushEndpoint();
+
+if (sub && (!lastKnown || lastKnown === sub.endpoint)) {
+await rememberPushEndpoint(sub.endpoint); // healthy — nothing to migrate
+return;
+}
+
+// Either the subscription is gone entirely, or it rotated to a new
+// endpoint without dh-sw.js's pushsubscriptionchange handler catching it.
+// Self-heal: (re)subscribe — permission is already granted here, so this
+// never prompts — move every tracked alert onto the new endpoint, then
+// clean up the dead rows left under the old one.
+const freshSub = sub || await ensurePushSubscription();
+if (lastKnown && lastKnown !== freshSub.endpoint) {
+await deleteRideAlertsByEndpoint(lastKnown);
+}
+await Promise.all(tracked.map(a => upsertRideAlertRow(freshSub, a.park, a.id, a.threshold)));
+await rememberPushEndpoint(freshSub.endpoint);
+} catch (e) {
+console.warn('[predict] verifyRideAlertsHealth failed:', e);
+renderAlertHealthBanner("Your Wait Alerts may have stopped working and couldn't reconnect automatically.", 'Tap to reconnect');
+}
+}
+
+function renderAlertHealthBanner(message, actionLabel) {
+if (document.getElementById('alert-health-banner')) return;
+const header = document.querySelector('header');
+if (!header) return;
+const el = document.createElement('div');
+el.id = 'alert-health-banner';
+el.style.cssText = 'display:flex;align-items:center;gap:.6rem;background:#3a1f1f;border-bottom:1px solid #c0392b;padding:.55rem 1rem';
+el.innerHTML = `<div style="flex:1;font-size:.78rem;line-height:1.4;color:#f5d5d0">&#9888; ${message}</div>` +
+(actionLabel ? `<button id="alert-health-fix" style="background:#c0392b;border:none;color:#fff;border-radius:999px;padding:.3rem .7rem;font-size:.72rem;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent">${actionLabel}</button>` : '') +
+`<button id="alert-health-close" title="Dismiss" style="background:none;border:1px solid #c0392b;color:#f5d5d0;border-radius:999px;width:22px;height:22px;line-height:1;font-size:.72rem;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent">&#10005;</button>`;
+header.insertAdjacentElement('afterend', el);
+document.getElementById('alert-health-close').onclick = () => el.remove();
+if (actionLabel) {
+document.getElementById('alert-health-fix').onclick = async () => {
+el.querySelector('div').textContent = 'Reconnecting…';
+try {
+const sub = await ensurePushSubscription();
+const lastKnown = await recallPushEndpoint();
+if (lastKnown && lastKnown !== sub.endpoint) await deleteRideAlertsByEndpoint(lastKnown);
+await Promise.all(allTrackedAlerts().map(a => upsertRideAlertRow(sub, a.park, a.id, a.threshold)));
+await rememberPushEndpoint(sub.endpoint);
+el.remove();
+} catch (e) {
+el.querySelector('div').textContent = e.message || "Couldn't reconnect — try again, or re-set your alerts from each ride's detail page.";
+}
+};
+}
+}
+
+async function setRideAlertUI(id) {
+const input = document.getElementById(`alert-input-${id}`);
+const statusEl = document.getElementById(`alert-status-${id}`);
+const threshold = Math.max(5, Math.min(180, parseInt(input?.value, 10) || 20));
+if (statusEl) statusEl.textContent = 'Setting up notifications…';
+try {
+const sub = await ensurePushSubscription();
+await upsertRideAlertRow(sub, park, id, threshold);
 alerts[id] = threshold;
 saveAlerts(alerts);
 openModal(id);
@@ -1308,6 +1431,7 @@ el.remove();
 };
 }
 renderInstallBanner();
+verifyRideAlertsHealth();
 
 Promise.all([
 ...PREDICT.parks.map(p => loadParkHours(p.key)),
