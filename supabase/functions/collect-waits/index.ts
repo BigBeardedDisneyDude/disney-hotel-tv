@@ -4,7 +4,7 @@
 
 import { alertOnFailure } from '../_shared/alerts.ts';
 import { isRide } from '../_shared/nonRideFilter.ts';
-import { buildLiveByPark, checkRideAlerts } from '../_shared/rideAlerts.ts';
+import { buildLiveByPark, checkRideAlerts, sendDailyHeartbeat } from '../_shared/rideAlerts.ts';
 import { PARK_TWID, fetchLiveStatusMap, findStatus } from '../_shared/liveStatus.ts';
 
 const PARKS: Record<string, number> = {
@@ -34,6 +34,12 @@ function computeEaster(year: number): Date {
   const day = ((h + l - 7 * m + 114) % 31) + 1;
   return new Date(year, month - 1, day);
 }
+
+// Pacific hour the daily heartbeat (see rideAlerts.ts's sendDailyHeartbeat)
+// fires at -- morning, so a missing ping is noticed early in the day rather
+// than overnight. Gated to the :00 run only (this function runs every 15
+// min via pg_cron) so it's genuinely once/day, not four times.
+const HEARTBEAT_HOUR_PT = 8;
 
 const SPRING_BREAK_DAYS_BEFORE_EASTER = 21;
 const SPRING_BREAK_DAYS_AFTER_EASTER = 14;
@@ -224,6 +230,20 @@ Deno.serve(async (_req: Request) => {
     }
   } catch (err) {
     console.error('checkRideAlerts threw:', (err as Error).message);
+  }
+
+  // Daily heartbeat (see sendDailyHeartbeat's own comment for why): only on
+  // this hour's :00 run, so it's once/day, not every 15 minutes.
+  const ptMinute = new Date(now.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })).getMinutes();
+  if (ctx.hour_of_day === HEARTBEAT_HOUR_PT && ptMinute === 0) {
+    try {
+      const heartbeatResult = await sendDailyHeartbeat(SUPABASE_URL, SUPABASE_KEY);
+      if (heartbeatResult.sent > 0 || heartbeatResult.staleRemoved > 0) {
+        console.log(`Heartbeat: sent ${heartbeatResult.sent}, removed ${heartbeatResult.staleRemoved} stale`);
+      }
+    } catch (err) {
+      console.error('sendDailyHeartbeat threw:', (err as Error).message);
+    }
   }
 
   if (missingWaitRides.length > 0) {

@@ -151,3 +151,76 @@ export async function checkRideAlerts(
 
   return { checked: alertRows.length, fired, staleRemoved };
 }
+
+// Daily check-in push, independent of whether any tracked ride actually
+// crosses a threshold. Without this, a dead subscription (iOS rotated the
+// endpoint and pushsubscriptionchange didn't fire -- see dh-sw.js's own
+// comment on that gap) only gets discovered whenever some ride next crosses
+// threshold, which could be days away or never during a quiet stretch --
+// and from the user's side, silence is ambiguous: "nothing crossed" and
+// "it's dead" look identical. This gives every device with active alerts an
+// actual daily ping, so a missing heartbeat is itself the signal that it
+// died, and a dead subscription gets cleaned up same-day instead of
+// lingering. One push per unique endpoint (a device can have several
+// ride_alerts rows), not per alert row.
+export async function sendDailyHeartbeat(
+  SUPABASE_URL: string,
+  SUPABASE_KEY: string
+): Promise<{ sent: number; staleRemoved: number }> {
+  const headers = {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+  };
+
+  const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!VAPID_PRIVATE_KEY) {
+    console.error('VAPID_PRIVATE_KEY not set — skipping heartbeat');
+    return { sent: 0, staleRemoved: 0 };
+  }
+  webpush.setVapidDetails('mailto:andpcooke@gmail.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/ride_alerts?select=*`, { headers });
+  if (!res.ok) {
+    console.error('ride_alerts fetch failed (heartbeat):', res.status, await res.text());
+    return { sent: 0, staleRemoved: 0 };
+  }
+  const alertRows: AlertRow[] = await res.json();
+  if (!alertRows.length) return { sent: 0, staleRemoved: 0 };
+
+  const byEndpoint = new Map<string, AlertRow[]>();
+  for (const row of alertRows) {
+    const list = byEndpoint.get(row.endpoint) ?? [];
+    list.push(row);
+    byEndpoint.set(row.endpoint, list);
+  }
+
+  let sent = 0;
+  let staleRemoved = 0;
+
+  for (const [endpoint, rows] of byEndpoint) {
+    const n = rows.length;
+    const payload = JSON.stringify({
+      title: '🔔 Wait Alerts',
+      body: `Still watching ${n} ride${n === 1 ? '' : 's'} for you.`,
+      url: PARK_URL[rows[0].park] || '/disney-hotel-tv/predict.html',
+    });
+    try {
+      await webpush.sendNotification(rows[0].subscription, payload);
+      sent++;
+    } catch (err: any) {
+      const statusCode = err?.statusCode;
+      if (statusCode === 404 || statusCode === 410) {
+        await fetch(`${SUPABASE_URL}/rest/v1/ride_alerts?endpoint=eq.${encodeURIComponent(endpoint)}`, {
+          method: 'DELETE',
+          headers,
+        });
+        staleRemoved += n;
+        continue;
+      }
+      console.error(`Heartbeat push failed for endpoint ${endpoint}:`, err?.message || err);
+    }
+  }
+
+  return { sent, staleRemoved };
+}
