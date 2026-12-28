@@ -278,8 +278,9 @@
   <div class="ornament">&#10022; &nbsp; &#10022; &nbsp; &#10022;</div>
   <div class="attribution">
     Fountain recorded on a real visit, October 2026.<br>
-    Area loops preserved by Disney fans, hosted at the
-    <a href="https://archive.org/details/@disney_avenue" target="_blank" rel="noopener">Internet Archive</a>.
+    Some area loops preserved by Disney fans, hosted at the
+    <a href="https://archive.org/details/@disney_avenue" target="_blank" rel="noopener">Internet Archive</a>;
+    others recorded and hosted here directly.
     Music &copy; The Walt Disney Company.
   </div>
 </div>
@@ -305,16 +306,21 @@
  *    color   CSS colour for its glow / meter
  *    local   a file in this repo (looped seamlessly via Web Audio), OR
  *    item + file   an archive.org identifier and mp3 filename, same as
- *                  sounds.html. Leave item '' to show it as "no recording yet".
- *                  Streamed sources only start loading once you're actually
- *                  near them (see PRELOAD_MARGIN / beginStream below).
+ *                  sounds.html, OR
+ *    url     a direct link to an mp3 we host ourselves (e.g. our R2
+ *            bucket) — used the same streaming way as item+file.
+ *                  Leave item '' and url '' to show it as "no recording yet".
+ *                  Streamed sources (item+file or url) only start loading
+ *                  once you're actually near them (see PRELOAD_MARGIN /
+ *                  beginStream below).
  * ─────────────────────────────────────────────────────────────────── */
 
 const SOURCES = [
   { id:'fountain', name:'The Fountain', sub:'Splash & trickle', x:470, y:490, reach:220,
     color:'var(--water)', glow:'g-fountain', local:'dl-fountain-loop.mp3' },
   { id:'mainstreet', name:'Main Street, U.S.A.', sub:'Ragtime & trolleys', x:583, y:820, reach:260,
-    color:'var(--mainstreet)', glow:'g-mainstreet', item:'', file:'' },
+    color:'var(--mainstreet)', glow:'g-mainstreet',
+    url:'https://pub-5993378fe1b548d0be71e1409d3d6a78.r2.dev/mainstreet.mp3' },
   { id:'hub', name:'Central Plaza', sub:'The Hub', x:544, y:560, reach:260,
     color:'var(--hub)', glow:'g-hub',
     item:'281CentralPlazaAreaBackgroundMusicDisneylandMagicalAudioTour',
@@ -482,7 +488,7 @@ function panFor(s) {
 }
 function isAvailable(s) {
   if (s.local) return true;
-  return !!s.item && !(nodes[s.id] && nodes[s.id].failed);
+  return !!(s.item || s.url) && !(nodes[s.id] && nodes[s.id].failed);
 }
 function withinPreload(s) {
   return Math.hypot(you.x - s.x, you.y - s.y) < s.reach + PRELOAD_MARGIN;
@@ -566,7 +572,7 @@ function render() {
   });
 
   SOURCES.forEach(s => {
-    if (ctx && playing && !s.local && s.item && !startedStreams.has(s.id) && withinPreload(s)) {
+    if (ctx && playing && !s.local && (s.item || s.url) && !startedStreams.has(s.id) && withinPreload(s)) {
       beginStream(s).then(render);
     }
     // Standing fully inside one land mutes everywhere else, not just fades
@@ -595,6 +601,12 @@ function describe(s, k) {
 /* ── Audio ─────────────────────────────────────────────────────────── */
 function archiveURL(s) {
   return 'https://archive.org/download/' + s.item + '/' + encodeURIComponent(s.file);
+}
+
+// A streamed source is either a direct URL we host ourselves (R2) or an
+// archive.org item+file pair.
+function streamURL(s) {
+  return s.url || archiveURL(s);
 }
 
 // Decoded MP3s carry a few ms of encoder silence at each end; trim it so
@@ -631,10 +643,10 @@ async function startLocal(s) {
 function startStream(s) {
   const n = nodes[s.id] = makeChain(s);
   const el = new Audio();
-  el.crossOrigin = 'anonymous';           // archive.org sends CORS headers; needed for Web Audio
+  el.crossOrigin = 'anonymous';           // archive.org / our R2 bucket both send CORS headers; needed for Web Audio
   el.loop = true;
   el.preload = 'auto';
-  el.src = archiveURL(s);
+  el.src = streamURL(s);
   n.el = el;
   const mediaSrc = ctx.createMediaElementSource(el);
   mediaSrc.connect(n.gain);
@@ -695,7 +707,7 @@ async function startAudio() {
   master.gain.value = masterVol;
   master.connect(ctx.destination);
   const localJobs = SOURCES.filter(s => s.local).map(startLocal);
-  const streamJobs = SOURCES.filter(s => s.item && withinPreload(s)).map(beginStream);
+  const streamJobs = SOURCES.filter(s => (s.item || s.url) && withinPreload(s)).map(beginStream);
   // Let the fountain come in straight away; whatever land you're already
   // near joins as it loads, everything else waits until you walk there.
   if (localJobs.length) await localJobs[0];
