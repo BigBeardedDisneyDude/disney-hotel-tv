@@ -148,6 +148,8 @@ footer.legend .tag{
   margin-left:auto;border:1px solid var(--hairline);border-radius:999px;padding:.25rem .7rem;
   color:var(--mist-dim);
 }
+footer.legend .tag.live{color:var(--teal);border-color:rgba(43,217,174,.3)}
+footer.legend .tag.offline{color:var(--ember);border-color:rgba(255,106,69,.3)}
 
 @media (prefers-reduced-motion: reduce){
   .flow-line{animation:none !important}
@@ -225,7 +227,7 @@ footer.legend .tag{
         </g>
 
         <!-- Main Street, U.S.A. : calm -->
-        <g>
+        <g data-land="mainstreet" data-cx="573">
           <circle class="node-glow calm" cx="573" cy="737" r="26"/>
           <circle class="node-core calm" cx="573" cy="737" r="7"/>
           <rect class="chip-bg" x="479" y="772" width="188" height="18" rx="6"/>
@@ -233,7 +235,7 @@ footer.legend .tag{
         </g>
 
         <!-- Frontierland : moderate -->
-        <g>
+        <g data-land="frontier" data-cx="427">
           <circle class="node-glow moderate" cx="427" cy="528" r="28"/>
           <circle class="node-core moderate" cx="427" cy="528" r="7"/>
           <rect class="chip-bg" x="327" y="563" width="200" height="18" rx="6"/>
@@ -241,7 +243,7 @@ footer.legend .tag{
         </g>
 
         <!-- Adventureland : busy -->
-        <g>
+        <g data-land="advent" data-cx="458">
           <circle class="node-glow busy" cx="458" cy="694" r="30"/>
           <circle class="node-core busy" cx="458" cy="694" r="7"/>
           <rect class="chip-bg" x="350" y="729" width="216" height="18" rx="6"/>
@@ -249,7 +251,7 @@ footer.legend .tag{
         </g>
 
         <!-- New Orleans Square : moderate -->
-        <g>
+        <g data-land="nos" data-cx="277">
           <circle class="node-glow moderate" cx="277" cy="661" r="26"/>
           <circle class="node-core moderate" cx="277" cy="661" r="7"/>
           <rect class="chip-bg" x="200" y="696" width="154" height="18" rx="6"/>
@@ -257,7 +259,7 @@ footer.legend .tag{
         </g>
 
         <!-- Bayou Country : calm -->
-        <g>
+        <g data-land="bayou" data-cx="167">
           <circle class="node-glow calm" cx="167" cy="517" r="26"/>
           <circle class="node-core calm" cx="167" cy="517" r="7"/>
           <rect class="chip-bg" x="62" y="552" width="210" height="18" rx="6"/>
@@ -265,7 +267,7 @@ footer.legend .tag{
         </g>
 
         <!-- Galaxy's Edge : moderate -->
-        <g>
+        <g data-land="galaxy" data-cx="258">
           <circle class="node-glow moderate" cx="258" cy="196" r="28"/>
           <circle class="node-core moderate" cx="258" cy="196" r="7"/>
           <rect class="chip-bg" x="158" y="231" width="200" height="18" rx="6"/>
@@ -273,7 +275,7 @@ footer.legend .tag{
         </g>
 
         <!-- Fantasyland : busy -->
-        <g>
+        <g data-land="fantasy" data-cx="591">
           <circle class="node-glow busy" cx="591" cy="355" r="28"/>
           <circle class="node-core busy" cx="591" cy="355" r="7"/>
           <rect class="chip-bg" x="500" y="390" width="182" height="18" rx="6"/>
@@ -281,7 +283,7 @@ footer.legend .tag{
         </g>
 
         <!-- Mickey's Toontown : calm -->
-        <g>
+        <g data-land="toontown" data-cx="621">
           <circle class="node-glow calm" cx="621" cy="86" r="24"/>
           <circle class="node-core calm" cx="621" cy="86" r="7"/>
           <rect class="chip-bg" x="498" y="121" width="246" height="18" rx="6"/>
@@ -289,7 +291,7 @@ footer.legend .tag{
         </g>
 
         <!-- Tomorrowland : busy -->
-        <g>
+        <g data-land="tomorrow" data-cx="797">
           <circle class="node-glow busy" cx="797" cy="553" r="30"/>
           <circle class="node-core busy" cx="797" cy="553" r="7"/>
           <rect class="chip-bg" x="723" y="588" width="148" height="18" rx="6"/>
@@ -336,22 +338,172 @@ footer.legend .tag{
     <span class="key"><span class="swatch calm"></span>Calm</span>
     <span class="key"><span class="swatch moderate"></span>Moderate</span>
     <span class="key"><span class="swatch busy"></span>Busy &mdash; pulses faster the busier it gets</span>
-    <span class="tag">sample data &middot; not yet wired to live waits</span>
+    <span class="tag" id="data-tag">sample data &middot; not yet wired to live waits</span>
   </footer>
 </div>
 
+<script src="dh-proxy.js?v=20261227"></script>
 <script>
+function formatClock(d){
+  const h = d.getHours(), m = d.getMinutes();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const mm = (m < 10 ? '0' : '') + m;
+  return { h12, mm, ampm };
+}
 function tick(){
-  var d = new Date();
-  var h = d.getHours(), m = d.getMinutes();
-  var ampm = h >= 12 ? 'PM' : 'AM';
-  var h12 = h % 12; if (h12 === 0) h12 = 12;
-  var mm = (m < 10 ? '0' : '') + m;
-  var el = document.getElementById('clock');
-  el.innerHTML = h12 + ':' + mm + '<span class="ampm">' + ampm + '</span>';
+  const { h12, mm, ampm } = formatClock(new Date());
+  document.getElementById('clock').innerHTML = `${h12}:${mm}<span class="ampm">${ampm}</span>`;
 }
 tick();
 setInterval(tick, 15000);
+
+// ---------- live data ----------
+// One reference ride per land, matched against the live Queue-Times payload.
+// `typical` is a rough afternoon benchmark (not real historical data) used
+// only to turn a live wait into a relative calm/moderate/busy read and a
+// Park Pulse score — see latest-checkpoint memory for the reasoning.
+const REF = [
+  { land:'mainstreet', name:'Disneyland Railroad',           qt:'disneyland railroad',               typical:10 },
+  { land:'frontier',   name:'Big Thunder Mtn. R.R.',          qt:'big thunder mountain railroad',      typical:35 },
+  { land:'advent',     name:'Indiana Jones Adventure',        qt:'indiana jones adventure',             typical:60 },
+  { land:'nos',        name:'Haunted Mansion',                qt:'haunted mansion',                     typical:40 },
+  { land:'bayou',      name:"Tiana's Bayou Adventure",        qt:"tiana's bayou adventure",             typical:20 },
+  { land:'galaxy',     name:'Rise of the Resistance',         qt:'star wars: rise of the resistance',   typical:70 },
+  { land:'fantasy',    name:'Matterhorn Bobsleds',            qt:'matterhorn bobsleds',                 typical:55 },
+  { land:'toontown',   name:"Roger Rabbit's Car Toon Spin",   qt:"roger rabbit's car toon spin",        typical:15 },
+  { land:'tomorrow',   name:'Space Mountain',                 qt:'space mountain',                      typical:65 }
+];
+const LAND_NAMES = {
+  mainstreet:'Main Street', frontier:'Frontierland', advent:'Adventureland',
+  nos:'New Orleans Square', bayou:'Bayou Country', galaxy:"Galaxy's Edge",
+  fantasy:'Fantasyland', toontown:"Mickey's Toontown", tomorrow:'Tomorrowland'
+};
+
+// Same folding predict-core.js uses for Queue-Times name quirks (curly
+// quotes, trademark symbols, literal wrapping quotes on a few ride names).
+function normName(s){
+  let t = String(s == null ? '' : s).toLowerCase().trim();
+  t = t.replace(/[™®©]/g, '');
+  t = t.replace(/^["“”]+|["“”]+$/g, '');
+  t = t.replace(/[‘’ʼ`]/g, "'");
+  t = t.replace(/[–—]/g, '-');
+  t = t.replace(/\s+/g, ' ');
+  return t.trim();
+}
+function matchRide(qt, liveRides){
+  const target = normName(qt);
+  return liveRides.find(r => {
+    const n = normName(r.name);
+    return n === target || n.includes(target) || target.includes(n);
+  }) || null;
+}
+function stateFor(ratio){
+  if (ratio < 0.7) return 'calm';
+  if (ratio <= 1.15) return 'moderate';
+  return 'busy';
+}
+function moodFor(score){
+  if (score < 30) return 'Quiet and easy';
+  if (score < 50) return 'Comfortable';
+  if (score < 75) return 'Busy, but moving';
+  if (score < 90) return 'Packed';
+  return 'Slammed';
+}
+
+async function refreshLive(){
+  const tag = document.getElementById('data-tag');
+  const data = await window.DH.fetchProxy('https://queue-times.com/parks/16/queue_times.json', 'pulse');
+  const { h12, mm, ampm } = formatClock(new Date());
+  const timeStr = `${h12}:${mm} ${ampm}`;
+
+  if (!data){
+    tag.textContent = '~ live fetch failed · showing sample data';
+    tag.className = 'tag offline';
+    return;
+  }
+
+  const liveRides = (data.lands || []).flatMap(l => l.rides || []).concat(data.rides || []);
+
+  const results = REF.map(ref => {
+    const match = matchRide(ref.qt, liveRides);
+    let wait = ref.typical, live = false, closed = false;
+    if (match && match.is_open && typeof match.wait_time === 'number'){
+      wait = match.wait_time;
+      live = true;
+    } else if (match && !match.is_open){
+      closed = true;
+    }
+    const ratio = wait / ref.typical;
+    return { ...ref, wait, live, closed, ratio, state: live ? stateFor(ratio) : null };
+  });
+
+  // Nodes: swap the calm/moderate/busy class, rewrite the caption, and
+  // resize its backing chip to fit the new text exactly.
+  results.forEach(r => {
+    const g = document.querySelector(`[data-land="${r.land}"]`);
+    if (!g) return;
+    const glow = g.querySelector('.node-glow');
+    const core = g.querySelector('.node-core');
+    const label = g.querySelector('.ride-label');
+    const chip = g.querySelector('.chip-bg');
+    const state = r.state || ['calm','moderate','busy'].find(c => glow.classList.contains(c)) || 'moderate';
+    ['calm','moderate','busy'].forEach(c => { glow.classList.remove(c); core.classList.remove(c); });
+    glow.classList.add(state);
+    core.classList.add(state);
+    label.textContent = r.closed
+      ? `${r.name} · closed`
+      : `${r.name} · ${r.wait}m${r.live ? '' : ' (est.)'}`;
+    const bb = label.getBBox();
+    const pad = 10;
+    const cx = parseFloat(g.getAttribute('data-cx'));
+    chip.setAttribute('width', bb.width + pad * 2);
+    chip.setAttribute('x', cx - bb.width / 2 - pad);
+  });
+
+  // Park Pulse score: average live/typical ratio, scaled so "exactly typical
+  // across the board" lands at 68 (this page's original sample mood).
+  const liveResults = results.filter(r => r.live);
+  const avgRatio = liveResults.length
+    ? liveResults.reduce((s, r) => s + r.ratio, 0) / liveResults.length
+    : 1;
+  const score = Math.max(0, Math.min(100, Math.round(avgRatio * 68)));
+  document.querySelector('.pulse-num').textContent = score;
+  document.querySelector('.pulse-mood').textContent = moodFor(score);
+
+  // Calmest / busiest: rank every open reference ride by its current wait.
+  const ranked = results.filter(r => !r.closed).slice().sort((a, b) => a.wait - b.wait);
+  const renderBoard = (sel, rows) => {
+    document.querySelector(sel).innerHTML = rows.map(r =>
+      `<li><span class="ride-name">${r.name}</span><span class="ride-wait">${r.wait} min${r.live ? '' : ' (est.)'}</span></li>`
+    ).join('');
+  };
+  renderBoard('.col.calmest ul', ranked.slice(0, 3));
+  renderBoard('.col.busiest ul', ranked.slice(-3).reverse());
+
+  // Live moments: lands running notably above or below their own typical.
+  const deviations = liveResults
+    .map(r => ({ ...r, dev: r.ratio - 1 }))
+    .filter(r => Math.abs(r.dev) >= 0.25)
+    .sort((a, b) => Math.abs(b.dev) - Math.abs(a.dev));
+
+  const feedItems = deviations.slice(0, 4).map(r => r.dev > 0
+    ? { dot:'busy', html:`&#9889; <span class="land">${LAND_NAMES[r.land]}</span> is running hot &mdash; ${r.name} at ${r.wait}m` }
+    : { dot:'calm', html:`&#10024; <span class="land">${LAND_NAMES[r.land]}</span> is quieter than usual &mdash; ${r.name} at ${r.wait}m` }
+  );
+  if (!feedItems.length){
+    feedItems.push({ dot:'moderate', html:'Every land is tracking close to its usual pace right now' });
+  }
+  document.querySelector('.feed ul').innerHTML = feedItems.map(f =>
+    `<li><span class="dot ${f.dot}"></span><span>${f.html}</span><time>${timeStr}</time></li>`
+  ).join('');
+
+  tag.textContent = `✦ live data · updated ${timeStr}`;
+  tag.className = 'tag live';
+}
+
+refreshLive();
+setInterval(refreshLive, 5 * 60 * 1000);
 </script>
 </body>
 </html>
