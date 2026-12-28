@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magic Key TV &mdash; Park Pulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  --night:#140e26;
+  --night-deep:#0a0617;
+  --panel:#1b1430;
+  --gold:#e8b85a;
+  --ember:#ff6a45;
+  --teal:#2bd9ae;
+  --violet:#8577d9;
+  --mist:#a79ecf;
+  --mist-dim:#6c6490;
+  --hairline:#352a56;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(ellipse 900px 500px at 18% 8%, rgba(133,119,217,.16), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 85% 85%, rgba(232,184,90,.10), transparent 60%),
+    var(--night);
+  color:var(--mist);
+  font-family:'Crimson Pro', Georgia, serif;
+  min-height:100dvh;
+}
+.stage{
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  padding:1.2rem 1.8rem .9rem;
+  gap:.8rem;
+}
+
+/* ---------- header ---------- */
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:1.5rem;flex-wrap:wrap}
+.brand .eyebrow{
+  display:block;font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--mist-dim);margin-bottom:.3rem;
+}
+.brand h1{
+  margin:0;font-family:'Cinzel',serif;font-weight:700;font-size:2.1rem;letter-spacing:.04em;
+  color:var(--gold);text-wrap:balance;
+  text-shadow:0 0 22px rgba(232,184,90,.35);
+}
+.vitals{display:flex;align-items:center;gap:1.8rem}
+.clock{font-family:'JetBrains Mono',monospace;font-size:1.1rem;color:var(--mist);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.clock .ampm{font-size:.65rem;color:var(--mist-dim);margin-left:.15rem}
+.pulse-score{display:flex;align-items:center;gap:.7rem;background:var(--panel);border:1px solid var(--hairline);border-radius:12px;padding:.55rem 1.1rem}
+.pulse-num{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:2rem;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1}
+.pulse-meta{display:flex;flex-direction:column;gap:.1rem}
+.pulse-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mist-dim)}
+.pulse-mood{font-size:.82rem;font-style:italic;color:var(--mist)}
+
+/* ---------- main grid ---------- */
+.grid{flex:1;display:grid;grid-template-columns:1.5fr 1fr;gap:1rem;min-height:0}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+
+.mapwrap{
+  position:relative;overflow:hidden;
+  background:var(--night-deep);
+  border:1px solid var(--hairline);border-radius:16px;
+  min-height:0;align-self:center;
+  width:100%;aspect-ratio:1009/987;max-height:100%;
+}
+.map-photo{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  filter:saturate(.5) brightness(.44) contrast(1.08);
+}
+.map-scrim{
+  position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 65% at 50% 48%, transparent 40%, rgba(10,6,23,.55) 100%),
+    linear-gradient(180deg, rgba(10,6,23,.3), rgba(10,6,23,.15) 30%, rgba(10,6,23,.4));
+}
+.mapwrap svg{position:absolute;inset:0;width:100%;height:100%}
+
+.edge-base{stroke:var(--hairline);stroke-width:1.4;fill:none}
+.flow-line{fill:none;stroke-linecap:round}
+.flow-line.calm{stroke:var(--teal);stroke-width:2;stroke-dasharray:2 14;animation:flow 3.6s linear infinite}
+.flow-line.moderate{stroke:var(--gold);stroke-width:2.2;stroke-dasharray:3 12;animation:flow 2.4s linear infinite}
+.flow-line.busy{stroke:var(--ember);stroke-width:2.6;stroke-dasharray:4 9;animation:flow 1.4s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-160}}
+
+.node-glow{transform-box:fill-box;transform-origin:center}
+.node-glow.calm{fill:var(--teal);animation:breathe 4.2s ease-in-out infinite}
+.node-glow.moderate{fill:var(--gold);animation:breathe 2.8s ease-in-out infinite}
+.node-glow.busy{fill:var(--ember);animation:breathe 1.7s ease-in-out infinite}
+.node-glow.hub{fill:var(--violet);animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.25;transform:scale(.92)}50%{opacity:.6;transform:scale(1.08)}}
+
+.node-core.calm{fill:var(--teal)}
+.node-core.moderate{fill:var(--gold)}
+.node-core.busy{fill:var(--ember)}
+.node-core.hub{fill:var(--gold)}
+.node-core{stroke:var(--night-deep);stroke-width:2}
+
+.chip-bg{fill:rgba(10,6,23,.82);stroke:rgba(133,119,217,.3);stroke-width:1}
+.ride-label{font-family:'JetBrains Mono',monospace;font-size:10.5px;fill:var(--mist)}
+.hub-label{font-family:'Cinzel',serif;font-size:11px;fill:var(--gold);letter-spacing:.12em}
+
+/* ---------- side panels ---------- */
+.side{display:flex;flex-direction:column;gap:.8rem;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--hairline);border-radius:16px;padding:.85rem 1rem}
+.panel h2{
+  margin:0 0 .55rem;font-family:'JetBrains Mono',monospace;font-size:.64rem;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--mist-dim);
+}
+.feed{flex:1;overflow:auto}
+.feed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.feed li{display:flex;align-items:baseline;gap:.6rem;font-size:.8rem;line-height:1.35}
+.feed .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;position:relative;top:-1px}
+.feed .dot.calm{background:var(--teal);box-shadow:0 0 6px var(--teal)}
+.feed .dot.moderate{background:var(--gold);box-shadow:0 0 6px var(--gold)}
+.feed .dot.busy{background:var(--ember);box-shadow:0 0 6px var(--ember)}
+.feed .land{color:var(--gold);font-style:normal}
+.feed time{margin-left:auto;flex-shrink:0;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--mist-dim);white-space:nowrap}
+
+.board-cols{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.col h3{
+  margin:0 0 .55rem;font-family:'Cinzel',serif;font-size:.78rem;letter-spacing:.06em;
+}
+.col.calmest h3{color:var(--teal)}
+.col.busiest h3{color:var(--ember)}
+.col ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.col li{display:flex;flex-direction:column;gap:.1rem}
+.ride-name{font-size:.8rem;color:var(--mist)}
+.ride-wait{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--mist-dim)}
+.col.calmest .ride-wait{color:var(--teal)}
+.col.busiest .ride-wait{color:var(--ember)}
+
+footer.legend{
+  display:flex;align-items:center;gap:1.6rem;flex-wrap:wrap;
+  font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--mist-dim);letter-spacing:.04em;
+}
+footer.legend .key{display:flex;align-items:center;gap:.4rem}
+footer.legend .swatch{width:8px;height:8px;border-radius:50%}
+footer.legend .swatch.calm{background:var(--teal)}
+footer.legend .swatch.moderate{background:var(--gold)}
+footer.legend .swatch.busy{background:var(--ember)}
+footer.legend .tag{
+  margin-left:auto;border:1px solid var(--hairline);border-radius:999px;padding:.25rem .7rem;
+  color:var(--mist-dim);
+}
+
+@media (prefers-reduced-motion: reduce){
+  .flow-line{animation:none !important}
+  .node-glow{animation:none !important;opacity:.4}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="topbar">
+    <div class="brand">
+      <span class="eyebrow">Disneyland &middot; live concept</span>
+      <h1>Park Pulse</h1>
+    </div>
+    <div class="vitals">
+      <div class="clock" id="clock">7:42<span class="ampm">PM</span></div>
+      <div class="pulse-score">
+        <span class="pulse-num">68</span>
+        <div class="pulse-meta">
+          <span class="pulse-label">Park Pulse</span>
+          <span class="pulse-mood">Busy, but moving</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="mapwrap" aria-label="Live park map, sample data">
+      <img class="map-photo" src="map.jpeg" alt="Disneyland park map">
+      <div class="map-scrim"></div>
+      <svg viewBox="0 0 1009 987" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <!-- base edges, bent to hug the real walkways visible on the map -->
+        <g>
+          <path class="edge-base" d="M578,540 Q580,650 573,737"/>
+          <path class="edge-base" d="M578,540 Q500,500 427,528"/>
+          <path class="edge-base" d="M578,540 Q520,610 458,694"/>
+          <path class="edge-base" d="M578,540 Q588,450 591,355"/>
+          <path class="edge-base" d="M578,540 Q700,515 797,553"/>
+          <path class="edge-base" d="M427,528 Q460,610 277,661"/>
+          <path class="edge-base" d="M277,661 Q360,695 458,694"/>
+          <path class="edge-base" d="M277,661 Q210,600 167,517"/>
+          <path class="edge-base" d="M167,517 C70,440 40,260 258,196"/>
+          <path class="edge-base" d="M427,528 Q320,350 258,196"/>
+          <path class="edge-base" d="M591,355 C680,320 720,190 621,86"/>
+          <path class="edge-base" d="M427,528 Q480,430 591,355"/>
+          <path class="edge-base" d="M797,553 Q680,430 591,355"/>
+          <path class="edge-base" d="M591,355 C480,330 380,260 258,196"/>
+          <path class="edge-base" d="M797,553 C760,380 730,200 621,86"/>
+        </g>
+        <!-- flowing overlays, same geometry -->
+        <g>
+          <path class="flow-line calm" d="M578,540 Q580,650 573,737"/>
+          <path class="flow-line moderate" d="M578,540 Q500,500 427,528"/>
+          <path class="flow-line busy" d="M578,540 Q520,610 458,694"/>
+          <path class="flow-line busy" d="M578,540 Q588,450 591,355"/>
+          <path class="flow-line busy" d="M578,540 Q700,515 797,553"/>
+          <path class="flow-line moderate" d="M427,528 Q460,610 277,661"/>
+          <path class="flow-line busy" d="M277,661 Q360,695 458,694"/>
+          <path class="flow-line calm" d="M277,661 Q210,600 167,517"/>
+          <path class="flow-line moderate" d="M167,517 C70,440 40,260 258,196"/>
+          <path class="flow-line moderate" d="M427,528 Q320,350 258,196"/>
+          <path class="flow-line moderate" d="M591,355 C680,320 720,190 621,86"/>
+          <path class="flow-line moderate" d="M427,528 Q480,430 591,355"/>
+          <path class="flow-line busy" d="M797,553 Q680,430 591,355"/>
+          <path class="flow-line moderate" d="M591,355 C480,330 380,260 258,196"/>
+          <path class="flow-line busy" d="M797,553 C760,380 730,200 621,86"/>
+        </g>
+
+        <!-- Central Plaza / the hub -->
+        <g>
+          <circle class="node-glow hub" cx="578" cy="540" r="40"/>
+          <circle class="node-core hub" cx="578" cy="540" r="10"/>
+          <rect class="chip-bg" x="517" y="565" width="122" height="18" rx="6"/>
+          <text class="hub-label" x="578" y="578" text-anchor="middle">THE HUB &middot; avg. flow</text>
+        </g>
+
+        <!-- Main Street, U.S.A. : calm -->
+        <g>
+          <circle class="node-glow calm" cx="573" cy="737" r="26"/>
+          <circle class="node-core calm" cx="573" cy="737" r="7"/>
+          <rect class="chip-bg" x="479" y="772" width="188" height="18" rx="6"/>
+          <text class="ride-label" x="573" y="785" text-anchor="middle">Disneyland Railroad &middot; 10m</text>
+        </g>
+
+        <!-- Frontierland : moderate -->
+        <g>
+          <circle class="node-glow moderate" cx="427" cy="528" r="28"/>
+          <circle class="node-core moderate" cx="427" cy="528" r="7"/>
+          <rect class="chip-bg" x="327" y="563" width="200" height="18" rx="6"/>
+          <text class="ride-label" x="427" y="576" text-anchor="middle">Big Thunder Mtn. R.R. &middot; 35m</text>
+        </g>
+
+        <!-- Adventureland : busy -->
+        <g>
+          <circle class="node-glow busy" cx="458" cy="694" r="30"/>
+          <circle class="node-core busy" cx="458" cy="694" r="7"/>
+          <rect class="chip-bg" x="350" y="729" width="216" height="18" rx="6"/>
+          <text class="ride-label" x="458" y="742" text-anchor="middle">Indiana Jones Adventure &middot; 60m</text>
+        </g>
+
+        <!-- New Orleans Square : moderate -->
+        <g>
+          <circle class="node-glow moderate" cx="277" cy="661" r="26"/>
+          <circle class="node-core moderate" cx="277" cy="661" r="7"/>
+          <rect class="chip-bg" x="200" y="696" width="154" height="18" rx="6"/>
+          <text class="ride-label" x="277" y="709" text-anchor="middle">Haunted Mansion &middot; 40m</text>
+        </g>
+
+        <!-- Bayou Country : calm -->
+        <g>
+          <circle class="node-glow calm" cx="167" cy="517" r="26"/>
+          <circle class="node-core calm" cx="167" cy="517" r="7"/>
+          <rect class="chip-bg" x="62" y="552" width="210" height="18" rx="6"/>
+          <text class="ride-label" x="167" y="565" text-anchor="middle">Tiana's Bayou Adventure &middot; 20m</text>
+        </g>
+
+        <!-- Galaxy's Edge : moderate -->
+        <g>
+          <circle class="node-glow moderate" cx="258" cy="196" r="28"/>
+          <circle class="node-core moderate" cx="258" cy="196" r="7"/>
+          <rect class="chip-bg" x="158" y="231" width="200" height="18" rx="6"/>
+          <text class="ride-label" x="258" y="244" text-anchor="middle">Rise of the Resistance &middot; 70m</text>
+        </g>
+
+        <!-- Fantasyland : busy -->
+        <g>
+          <circle class="node-glow busy" cx="591" cy="355" r="28"/>
+          <circle class="node-core busy" cx="591" cy="355" r="7"/>
+          <rect class="chip-bg" x="500" y="390" width="182" height="18" rx="6"/>
+          <text class="ride-label" x="591" y="403" text-anchor="middle">Matterhorn Bobsleds &middot; 55m</text>
+        </g>
+
+        <!-- Mickey's Toontown : calm -->
+        <g>
+          <circle class="node-glow calm" cx="621" cy="86" r="24"/>
+          <circle class="node-core calm" cx="621" cy="86" r="7"/>
+          <rect class="chip-bg" x="498" y="121" width="246" height="18" rx="6"/>
+          <text class="ride-label" x="621" y="134" text-anchor="middle">Roger Rabbit's Car Toon Spin &middot; 15m</text>
+        </g>
+
+        <!-- Tomorrowland : busy -->
+        <g>
+          <circle class="node-glow busy" cx="797" cy="553" r="30"/>
+          <circle class="node-core busy" cx="797" cy="553" r="7"/>
+          <rect class="chip-bg" x="723" y="588" width="148" height="18" rx="6"/>
+          <text class="ride-label" x="797" y="601" text-anchor="middle">Space Mountain &middot; 65m</text>
+        </g>
+      </svg>
+    </section>
+
+    <aside class="side">
+      <div class="panel feed">
+        <h2>Live moments</h2>
+        <ul>
+          <li><span class="dot busy"></span><span>&#9889; <span class="land">Adventureland</span> is spiking &mdash; Indiana Jones just crossed 60 min</span><time>2m ago</time></li>
+          <li><span class="dot calm"></span><span>&#10024; <span class="land">Bayou Country</span> is dropping &mdash; Tiana's is a walk-on relative to usual</span><time>6m ago</time></li>
+          <li><span class="dot busy"></span><span>&#9889; <span class="land">Tomorrowland</span> running hot &mdash; Space Mountain up 20m in an hour</span><time>14m ago</time></li>
+          <li><span class="dot calm"></span><span>Mickey's Toontown quiet all afternoon &mdash; good window for little ones</span><time>31m ago</time></li>
+        </ul>
+      </div>
+      <div class="panel board">
+        <h2>How it feels right now</h2>
+        <div class="board-cols">
+          <div class="col calmest">
+            <h3>Calmest</h3>
+            <ul>
+              <li><span class="ride-name">Disneyland Railroad</span><span class="ride-wait">10 min</span></li>
+              <li><span class="ride-name">Tiana's Bayou Adventure</span><span class="ride-wait">20 min</span></li>
+              <li><span class="ride-name">Roger Rabbit's Car Toon Spin</span><span class="ride-wait">15 min</span></li>
+            </ul>
+          </div>
+          <div class="col busiest">
+            <h3>Busiest</h3>
+            <ul>
+              <li><span class="ride-name">Rise of the Resistance</span><span class="ride-wait">70 min</span></li>
+              <li><span class="ride-name">Space Mountain</span><span class="ride-wait">65 min</span></li>
+              <li><span class="ride-name">Indiana Jones Adventure</span><span class="ride-wait">60 min</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="legend">
+    <span class="key"><span class="swatch calm"></span>Calm</span>
+    <span class="key"><span class="swatch moderate"></span>Moderate</span>
+    <span class="key"><span class="swatch busy"></span>Busy &mdash; pulses faster the busier it gets</span>
+    <span class="tag">sample data &middot; not yet wired to live waits</span>
+  </footer>
+</div>
+
+<script>
+function tick(){
+  var d = new Date();
+  var h = d.getHours(), m = d.getMinutes();
+  var ampm = h >= 12 ? 'PM' : 'AM';
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  var mm = (m < 10 ? '0' : '') + m;
+  var el = document.getElementById('clock');
+  el.innerHTML = h12 + ':' + mm + '<span class="ampm">' + ampm + '</span>';
+}
+tick();
+setInterval(tick, 15000);
+</script>
+</body>
+</html>
