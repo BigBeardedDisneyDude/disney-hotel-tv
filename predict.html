@@ -45,6 +45,7 @@ main{flex:1;background:var(--cream);padding:1rem 1rem 2rem;display:flex;flex-dir
 .dot{width:8px;height:8px;border-radius:50%;background:var(--cream-dark);border:1px solid var(--gold-dim)}
 .dot.on{background:var(--gold);border-color:var(--gold)}
 .crowd-lbl{font-family:'Cinzel',serif;font-size:.56rem;color:var(--muted);letter-spacing:.05em}
+.crowd-lbl.tuned{color:var(--green)}
 #updated{font-family:'Crimson Pro',serif;font-size:.6rem;color:var(--muted);font-style:italic;width:100%}
 .controls{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .tabs{display:flex;border:1.5px solid var(--gold-dim);border-radius:6px;overflow:hidden;width:fit-content}
@@ -385,7 +386,7 @@ const PREDICT = {
 </script>
 <script src="dh-proxy.js?v=20260910"></script>
 <script src="dh-season.js?v=20260919"></script>
-<script src="predict-core.js?v=20261127"></script>
+<script src="predict-core.js?v=20261227"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('dh-sw.js').catch(()=>{});}</script>
 </body>
 </html>

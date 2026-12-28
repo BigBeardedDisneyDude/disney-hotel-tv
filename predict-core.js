@@ -250,6 +250,25 @@ const factor = autoTuneFactor[park];
 return factor ? base * factor : base;
 }
 
+// Same idea as effectiveMult, but returns a display-ready 1-5 crowd LEVEL
+// instead of a raw multiplier, so the on-screen gauge (dots + label) can
+// reflect today's measured drift instead of just the hand-authored
+// day-type/season guess. Picks whichever level's multiplier is closest to
+// the auto-tuned target. `tuned:false` means there isn't yet enough real
+// data for this park to trust a correction (see loadHistoricalProfiles),
+// so the gauge is showing the plain guess and should say so honestly.
+function effectiveCrowdLevel(cl) {
+const factor = autoTuneFactor[park];
+if (!factor) return { level: cl, tuned: false };
+const target = mult(cl) * factor;
+let best = cl, bestDiff = Infinity;
+for (let l = 1; l <= 5; l++) {
+const diff = Math.abs(mult(l) - target);
+if (diff < bestDiff) { bestDiff = diff; best = l; }
+}
+return { level: best, tuned: true };
+}
+
 function getProfile(ride) {
 if (!usingRealData || !historicalProfiles) return { p: ride.p, real: false, band: null };
 const rideProfile = historicalProfiles[park]?.[ride.name];
@@ -653,6 +672,12 @@ const crowdLevel = (d,s) => {if(s==='Holiday Season')return d==='Weekend'?5:4;if
 const mult = l => ({1:.6,2:.8,3:1,4:1.25,5:1.5})[l];
 const status = w => (w===null||w===undefined) ? 'skip' : w<=20?'go':w<=40?'caution':'skip';
 const slabel = s => ({go:'Go Now',caution:'Moderate',skip:'Skip'})[s];
+function pickGroupLabel(text) {
+const l = document.createElement('div');
+l.style.cssText = "grid-column:1/-1;font-family:'Cinzel',serif;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:.15rem 0 -.1rem";
+l.textContent = text;
+return l;
+}
 
 function parkOpenRange() {
 return { start: 2, end: parkCfg(park).closeIdx ?? 17 };
@@ -687,13 +712,13 @@ const next1 = p[Math.min(hi + 1, p.length - 1)] * m;
 const next2 = p[Math.min(hi + 2, p.length - 1)] * m;
 const delta1 = next1 - curr;
 const delta2 = next2 - curr;
-if (delta1 > 8) return { arrow: '↑', phrase: 'Rising fast — go now', color: 'var(--red)' };
-if (delta1 > 3) return { arrow: '↑', phrase: 'Wait climbing', color: 'var(--red)' };
-if (delta1 < -8) return { arrow: '↓', phrase: 'Dropping fast — good window', color: 'var(--green)' };
-if (delta1 < -3) return { arrow: '↓', phrase: 'Wait easing', color: 'var(--green)' };
-if (delta2 > 8) return { arrow: '→', phrase: 'Go soon — gets busy', color: '#c9a000' };
-if (delta2 < -8) return { arrow: '→', phrase: 'Gets better soon', color: '#c9a000' };
-return { arrow: '→', phrase: 'Holding steady', color: '#c9a000' };
+if (delta1 > 8) return { arrow: '↑', phrase: 'Rising fast — go now', color: 'var(--red)', delta: delta1 };
+if (delta1 > 3) return { arrow: '↑', phrase: 'Wait climbing', color: 'var(--red)', delta: delta1 };
+if (delta1 < -8) return { arrow: '↓', phrase: 'Dropping fast — good window', color: 'var(--green)', delta: delta1 };
+if (delta1 < -3) return { arrow: '↓', phrase: 'Wait easing', color: 'var(--green)', delta: delta1 };
+if (delta2 > 8) return { arrow: '→', phrase: 'Go soon — gets busy', color: '#c9a000', delta: delta1 };
+if (delta2 < -8) return { arrow: '→', phrase: 'Gets better soon', color: '#c9a000', delta: delta1 };
+return { arrow: '→', phrase: 'Holding steady', color: '#c9a000', delta: delta1 };
 }
 
 // Unlike getTrend() above (which forecasts the USUAL pattern from the
@@ -865,8 +890,14 @@ const now=new Date(), dt=dayType(now), s=season(now);
 const cl=crowdLevel(dt,s), m=effectiveMult(cl), hi=hIdx(now);
 document.getElementById('ctx-day').textContent=dt;
 document.getElementById('ctx-season').textContent=s;
-document.getElementById('crowd-lbl').textContent=['','Low','Mild','Moderate','Busy','Very Busy'][cl];
-document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on',i<cl));
+const { level: displayCl, tuned } = effectiveCrowdLevel(cl);
+const crowdLbl = document.getElementById('crowd-lbl');
+crowdLbl.textContent=['','Low','Mild','Moderate','Busy','Very Busy'][displayCl] + (tuned ? '' : ' (est.)');
+crowdLbl.classList.toggle('tuned', tuned);
+crowdLbl.title = tuned
+? `Adjusted from today's real measured waits (×${autoTuneFactor[park].toFixed(2)} vs. the usual guess)`
+: 'Estimate from day-of-week/season only — not enough real data yet to confirm';
+document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on',i<displayCl));
 const dsBadge = document.getElementById('data-source');
 const cov = predictCoverage();
 if (usingRealData) {
@@ -893,16 +924,25 @@ const {wait, estimated}=resolveWait(lv, hist, r.id);
 const trend=lv.closed?null:(getLiveAnomaly(wait,hist,real,estimated)||getTrend(p,m,hi));
 return {...r, p, real, wait, estimated, status:lv.closed?'closed':status(wait), trend, closed:lv.closed};
 });
-const picks=[...computed].filter(r=>r.status==='go').sort((a,b)=>a.wait-b.wait).slice(0,4);
+const openRides=computed.filter(r=>!r.closed);
+const shortest=openRides.filter(r=>r.status==='go').sort((a,b)=>a.wait-b.wait).slice(0,2);
+const shortestIds=new Set(shortest.map(r=>r.id));
+const dropping=openRides
+.filter(r=>!shortestIds.has(r.id)&&r.status!=='skip'&&r.trend&&r.trend.arrow==='↓')
+.sort((a,b)=>a.trend.delta-b.trend.delta)
+.slice(0,2);
+const picks=[...shortest,...dropping];
 document.getElementById('picks-sub').textContent = picks.length
-? `rides worth heading to around ${HRS[hi]}`
-: `all rides are busy around ${HRS[hi]} — see best windows below`;
+? `top picks around ${HRS[hi]}`
+: `nothing standing out around ${HRS[hi]} — see best windows below`;
 const pg=document.getElementById('picks');
 pg.innerHTML='';
 if(!picks.length) {
-pg.innerHTML='<div style="grid-column:1/-1;font-style:italic;color:var(--muted);font-size:.82rem;padding:.4rem 0">No short waits right now. Check the best windows in the table below.</div>';
+pg.innerHTML='<div style="grid-column:1/-1;font-style:italic;color:var(--muted);font-size:.82rem;padding:.4rem 0">No short waits or big drops right now. Check the best windows in the table below.</div>';
 } else {
-picks.forEach(r=>{
+picks.forEach((r,i)=>{
+if(i===0&&shortest.length) pg.appendChild(pickGroupLabel('Shortest Wait'));
+if(i===shortest.length&&dropping.length) pg.appendChild(pickGroupLabel('Dropping Fastest'));
 const el=document.createElement('div');
 el.className=`card ${r.status}`;
 el.style.cursor='pointer';
