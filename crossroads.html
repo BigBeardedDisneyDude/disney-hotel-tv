@@ -17,7 +17,6 @@
       --hub:        #e8cc7a;
       --frontier:   #d98b52;
       --advent:     #6fbf8a;
-      --water:      #8fd3e8;
       --mainstreet: #d4645a;
       --nos:        #a673c9;
       --bayou:      #b08968;
@@ -232,7 +231,7 @@
     <button id="auto-btn" class="toggle-btn" onclick="toggleAutoWalk()" aria-pressed="false">Auto-Walk</button>
     <div id="where">
       <div id="where-label">You are</div>
-      <div id="where-name">By the fountain</div>
+      <div id="where-name">At Central Plaza</div>
       <div id="where-note">Press play to listen</div>
     </div>
     <div class="ctl">
@@ -248,7 +247,6 @@
         <radialGradient id="g-hub"><stop offset="0" stop-color="var(--hub)" stop-opacity=".35"/><stop offset="1" stop-color="var(--hub)" stop-opacity="0"/></radialGradient>
         <radialGradient id="g-frontier"><stop offset="0" stop-color="var(--frontier)" stop-opacity=".35"/><stop offset="1" stop-color="var(--frontier)" stop-opacity="0"/></radialGradient>
         <radialGradient id="g-advent"><stop offset="0" stop-color="var(--advent)" stop-opacity=".35"/><stop offset="1" stop-color="var(--advent)" stop-opacity="0"/></radialGradient>
-        <radialGradient id="g-fountain"><stop offset="0" stop-color="var(--water)" stop-opacity=".45"/><stop offset="1" stop-color="var(--water)" stop-opacity="0"/></radialGradient>
         <radialGradient id="g-mainstreet"><stop offset="0" stop-color="var(--mainstreet)" stop-opacity=".35"/><stop offset="1" stop-color="var(--mainstreet)" stop-opacity="0"/></radialGradient>
         <radialGradient id="g-nos"><stop offset="0" stop-color="var(--nos)" stop-opacity=".35"/><stop offset="1" stop-color="var(--nos)" stop-opacity="0"/></radialGradient>
         <radialGradient id="g-bayou"><stop offset="0" stop-color="var(--bayou)" stop-opacity=".35"/><stop offset="1" stop-color="var(--bayou)" stop-opacity="0"/></radialGradient>
@@ -264,7 +262,7 @@
       <g id="areas"></g>
 
       <!-- you -->
-      <g id="you" transform="translate(470 490)">
+      <g id="you" transform="translate(544 560)">
         <circle id="you-pulse" r="18"/>
         <circle id="you-ring" r="22"/>
         <circle id="you-dot" r="11"/>
@@ -277,7 +275,6 @@
 
   <div class="ornament">&#10022; &nbsp; &#10022; &nbsp; &#10022;</div>
   <div class="attribution">
-    Fountain recorded on a real visit, October 2026.<br>
     Some area loops preserved by Disney fans, hosted at the
     <a href="https://archive.org/details/@disney_avenue" target="_blank" rel="noopener">Internet Archive</a>;
     others recorded and hosted here directly.
@@ -304,7 +301,6 @@
  *            sim.html's RIDES/NODES, so real ride spots drop straight in)
  *    reach   how far away (in map units) you can still hear it
  *    color   CSS colour for its glow / meter
- *    local   a file in this repo (looped seamlessly via Web Audio), OR
  *    item + file   an archive.org identifier and mp3 filename, same as
  *                  sounds.html, OR
  *    url     a direct link to an mp3 we host ourselves (e.g. our R2
@@ -316,8 +312,6 @@
  * ─────────────────────────────────────────────────────────────────── */
 
 const SOURCES = [
-  { id:'fountain', name:'The Fountain', sub:'Splash & trickle', x:470, y:490, reach:220,
-    color:'var(--water)', glow:'g-fountain', local:'dl-fountain-loop.mp3' },
   { id:'mainstreet', name:'Main Street, U.S.A.', sub:'Ragtime & trolleys', x:583, y:820, reach:260,
     color:'var(--mainstreet)', glow:'g-mainstreet',
     url:'https://pub-5993378fe1b548d0be71e1409d3d6a78.r2.dev/mainstreet.mp3' },
@@ -343,9 +337,10 @@ const SOURCES = [
     color:'var(--tomorrow)', glow:'g-tomorrow', item:'', file:'' },
   { id:'galaxy', name:"Galaxy's Edge", sub:'A world away', x:175, y:224, reach:260,
     color:'var(--galaxy)', glow:'g-galaxy', item:'', file:'' },
-  // Every land above besides the fountain, Central Plaza and Frontierland
-  // is a stub (item:'') until a verified recording gets sourced for it —
-  // same "No recording yet" pattern, one land at a time.
+  // Every land above besides Main Street, Central Plaza, Frontierland,
+  // Adventureland and New Orleans Square is a stub (item:'') until a
+  // verified recording gets sourced for it — same "No recording yet"
+  // pattern, one land at a time.
 ];
 
 /* Quick-jump spots — one per land, at the same point as its SOURCES entry. */
@@ -453,7 +448,7 @@ const GAIN_SMOOTH = 0.12;     // seconds — how quickly volumes follow you
 const PRELOAD_MARGIN = 150;   // start loading a stream this far before it's actually audible
 
 /* ── State ─────────────────────────────────────────────────────────── */
-let you = { x: 470, y: 490 };
+let you = { x: 544, y: 560 };
 let masterVol = 0.8;
 let playing = false;
 let starting = false;
@@ -487,7 +482,6 @@ function panFor(s) {
   return Math.max(-1, Math.min(1, (s.x - you.x) / 500)) * 0.75;
 }
 function isAvailable(s) {
-  if (s.local) return true;
   return !!(s.item || s.url) && !(nodes[s.id] && nodes[s.id].failed);
 }
 function withinPreload(s) {
@@ -520,24 +514,11 @@ function buildMap() {
     const grp = document.createElementNS(NS, 'g');
     grp.setAttribute('class', 'area');
     grp.id = 'area-' + s.id;
-    const isFountain = s.id === 'fountain';
-    let html = '<circle class="area-glow" cx="' + s.x + '" cy="' + s.y + '" r="' + (isFountain ? 110 : 150) + '" fill="url(#' + s.glow + ')"/>';
-    if (isFountain) {
-      // The fountain sits right at the junction of several lands, too tight
-      // a spot for a full text label — just a small landmark ring+dot (its
-      // name shows in the "You are" bar instead, via describe() below).
-      html +=
-        '<circle cx="' + s.x + '" cy="' + s.y + '" r="34" fill="none" stroke="' + s.color + '" stroke-opacity=".6" stroke-width="3"/>' +
-        '<circle cx="' + s.x + '" cy="' + s.y + '" r="20" fill="' + s.color + '" fill-opacity=".25"/>' +
-        '<rect class="meter-bg" x="' + (s.x - 36) + '" y="' + (s.y + 46) + '" width="72" height="4" rx="2"/>' +
-        '<rect id="meter-' + s.id + '" x="' + (s.x - 36) + '" y="' + (s.y + 46) + '" width="0" height="4" rx="2" fill="' + s.color + '"/>';
-    } else {
-      html +=
-        '<text class="area-name" x="' + s.x + '" y="' + s.y + '" fill="' + s.color + '">' + s.name + '</text>' +
-        '<text class="area-sub" id="sub-' + s.id + '" x="' + s.x + '" y="' + (s.y + 22) + '">' + s.sub + '</text>' +
-        '<rect class="meter-bg" x="' + (s.x - 50) + '" y="' + (s.y + 34) + '" width="100" height="5" rx="2.5"/>' +
-        '<rect id="meter-' + s.id + '" x="' + (s.x - 50) + '" y="' + (s.y + 34) + '" width="0" height="5" rx="2.5" fill="' + s.color + '"/>';
-    }
+    let html = '<circle class="area-glow" cx="' + s.x + '" cy="' + s.y + '" r="150" fill="url(#' + s.glow + ')"/>' +
+      '<text class="area-name" x="' + s.x + '" y="' + s.y + '" fill="' + s.color + '">' + s.name + '</text>' +
+      '<text class="area-sub" id="sub-' + s.id + '" x="' + s.x + '" y="' + (s.y + 22) + '">' + s.sub + '</text>' +
+      '<rect class="meter-bg" x="' + (s.x - 50) + '" y="' + (s.y + 34) + '" width="100" height="5" rx="2.5"/>' +
+      '<rect id="meter-' + s.id + '" x="' + (s.x - 50) + '" y="' + (s.y + 34) + '" width="0" height="5" rx="2.5" fill="' + s.color + '"/>';
     grp.innerHTML = html;
     g.appendChild(grp);
     if (!isAvailable(s)) markOff(s, 'No recording yet');
@@ -572,7 +553,7 @@ function render() {
   });
 
   SOURCES.forEach(s => {
-    if (ctx && playing && !s.local && (s.item || s.url) && !startedStreams.has(s.id) && withinPreload(s)) {
+    if (ctx && playing && (s.item || s.url) && !startedStreams.has(s.id) && withinPreload(s)) {
       beginStream(s).then(render);
     }
     // Standing fully inside one land mutes everywhere else, not just fades
@@ -594,7 +575,6 @@ function render() {
 
 function describe(s, k) {
   if (!s || k < 0.05) return 'Somewhere in between';
-  if (s.id === 'fountain') return k > 0.6 ? 'By the fountain' : 'Near the fountain';
   return (k > 0.88 ? 'In ' : 'Heading toward ') + s.name;
 }
 
@@ -609,16 +589,6 @@ function streamURL(s) {
   return s.url || archiveURL(s);
 }
 
-// Decoded MP3s carry a few ms of encoder silence at each end; trim it so
-// the fountain loop has no tick at the seam.
-function trimmedLoopPoints(buf) {
-  const ch = buf.getChannelData(0), n = ch.length, thr = 0.0015;
-  let a = 0, b = n - 1;
-  while (a < n && Math.abs(ch[a]) < thr) a++;
-  while (b > a && Math.abs(ch[b]) < thr) b--;
-  return { start: a / buf.sampleRate, end: (b + 1) / buf.sampleRate };
-}
-
 function makeChain(s) {
   const gain = ctx.createGain();
   gain.gain.value = 0;
@@ -626,18 +596,6 @@ function makeChain(s) {
   if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gain.connect(pan); pan.connect(master); }
   else gain.connect(master);
   return { gain, pan };
-}
-
-async function startLocal(s) {
-  const n = nodes[s.id] = makeChain(s);
-  const res = await fetch(s.local);
-  const buf = await ctx.decodeAudioData(await res.arrayBuffer());
-  const lp = trimmedLoopPoints(buf);
-  const src = ctx.createBufferSource();
-  src.buffer = buf; src.loop = true; src.loopStart = lp.start; src.loopEnd = lp.end;
-  src.connect(n.gain);
-  src.start(0, lp.start);
-  n.src = src;
 }
 
 function startStream(s) {
@@ -706,12 +664,8 @@ async function startAudio() {
   master = ctx.createGain();
   master.gain.value = masterVol;
   master.connect(ctx.destination);
-  const localJobs = SOURCES.filter(s => s.local).map(startLocal);
   const streamJobs = SOURCES.filter(s => (s.item || s.url) && withinPreload(s)).map(beginStream);
-  // Let the fountain come in straight away; whatever land you're already
-  // near joins as it loads, everything else waits until you walk there.
-  if (localJobs.length) await localJobs[0];
-  Promise.all(localJobs.slice(1).concat(streamJobs)).then(render);
+  Promise.all(streamJobs).then(render);
 }
 
 function fadeMaster(to, secs) {
