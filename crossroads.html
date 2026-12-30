@@ -312,7 +312,11 @@
  * ─────────────────────────────────────────────────────────────────── */
 
 const SOURCES = [
-  { id:'mainstreet', name:'Main Street, U.S.A.', sub:'Ragtime & trolleys', x:583, y:820, reach:260,
+  // Anchor sits mid-corridor (not at the street's visual label spot) with a
+  // wide reach — Adventureland's zone is close enough that without this,
+  // Adventureland out-competes Main Street for "nearest" around the
+  // street's north end and dominates the mix instead of just blending in.
+  { id:'mainstreet', name:'Main Street, U.S.A.', sub:'Ragtime & trolleys', x:580, y:745, reach:400,
     color:'var(--mainstreet)', glow:'g-mainstreet',
     url:'https://pub-5993378fe1b548d0be71e1409d3d6a78.r2.dev/mainstreet.mp3' },
   { id:'hub', name:'Central Plaza', sub:'The Hub', x:544, y:560, reach:260,
