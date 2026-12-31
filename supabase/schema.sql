@@ -8,9 +8,12 @@
 -- permissive (`true`), which matches how the site uses the anon key (direct
 -- insert + select from client HTML). Verify/tighten if that ever matters.
 --
--- The two later indexes (idx_wait_times_predictor, and originally a duplicate
--- recorded_at index) live in migrations/20260907054704_add_wait_times_indexes.sql,
--- not here. Rebuild order: apply this file, then `supabase db push`.
+-- Later indexes live in migrations, not here. idx_wait_times_predictor was
+-- added in 20260907054704_add_wait_times_indexes.sql. idx_waits_recorded_at
+-- below was dropped and replaced by two season-partial indexes
+-- (idx_wait_times_prune_regular, idx_wait_times_prune_special) in
+-- 20261230060000_fix_prune_waits_timeout.sql, to fix prune-waits timing out.
+-- Rebuild order: apply this file, then `supabase db push`.
 
 -- ---------------------------------------------------------------------------
 -- wait_times — one row per ride per collector run (every 15 min, six parks)
@@ -32,8 +35,13 @@ create table public.wait_times (
 -- Pre-existing indexes (made by hand early on):
 create index idx_waits_lookup
   on public.wait_times using btree (park, ride_name, day_of_week, hour_of_day, season);
-create index idx_waits_recorded_at
-  on public.wait_times using btree (recorded_at);
+
+-- idx_waits_recorded_at (plain btree on recorded_at) was dropped 2026-12-30 —
+-- see 20261230060000_fix_prune_waits_timeout.sql. Replaced by:
+create index idx_wait_times_prune_regular
+  on public.wait_times using btree (recorded_at) where season = 'regular';
+create index idx_wait_times_prune_special
+  on public.wait_times using btree (recorded_at) where season <> 'regular';
 
 alter table public.wait_times enable row level security;
 
