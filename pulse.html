@@ -53,10 +53,9 @@ body{
 .clock{font-family:'JetBrains Mono',monospace;font-size:1.1rem;color:var(--mist);font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .clock .ampm{font-size:.65rem;color:var(--mist-dim);margin-left:.15rem}
 .pulse-score{display:flex;align-items:center;gap:.7rem;background:var(--panel);border:1px solid var(--hairline);border-radius:12px;padding:.55rem 1.1rem}
-.pulse-num{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:2rem;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1}
 .pulse-meta{display:flex;flex-direction:column;gap:.1rem}
 .pulse-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mist-dim)}
-.pulse-mood{font-size:.82rem;font-style:italic;color:var(--mist)}
+.pulse-mood{font-size:1.1rem;font-weight:700;color:var(--gold)}
 
 /* ---------- main grid ---------- */
 .grid{flex:1;display:grid;grid-template-columns:1.5fr 1fr;gap:1rem;min-height:0}
@@ -167,7 +166,6 @@ footer.legend .tag.offline{color:var(--ember);border-color:rgba(255,106,69,.3)}
     <div class="vitals">
       <div class="clock" id="clock">7:42<span class="ampm">PM</span></div>
       <div class="pulse-score">
-        <span class="pulse-num">68</span>
         <div class="pulse-meta">
           <span class="pulse-label">Park Pulse</span>
           <span class="pulse-mood">Busy, but moving</span>
@@ -468,7 +466,6 @@ async function refreshLive(){
     ? liveResults.reduce((s, r) => s + r.ratio, 0) / liveResults.length
     : 1;
   const score = Math.max(0, Math.min(100, Math.round(avgRatio * 68)));
-  document.querySelector('.pulse-num').textContent = score;
   document.querySelector('.pulse-mood').textContent = moodFor(score);
 
   // Calmest / busiest: rank every open reference ride by its current wait.
