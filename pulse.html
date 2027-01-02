@@ -481,17 +481,19 @@ async function refreshLive(){
     line.classList.add(combined);
   });
 
+  // Calmest / busiest: rank every open reference ride by its current wait.
+  const ranked = results.filter(r => !r.closed).slice().sort((a, b) => a.wait - b.wait);
+
   // Park Pulse score: average live/typical ratio, scaled so "exactly typical
   // across the board" lands at 68 (this page's original sample mood).
+  // When every reference ride is closed, there's no "busy" or "quiet" to
+  // report — say so plainly instead of guessing at a mood.
   const liveResults = results.filter(r => r.live);
   const avgRatio = liveResults.length
     ? liveResults.reduce((s, r) => s + r.ratio, 0) / liveResults.length
     : 1;
   const score = Math.max(0, Math.min(100, Math.round(avgRatio * 68)));
-  document.querySelector('.pulse-mood').textContent = moodFor(score);
-
-  // Calmest / busiest: rank every open reference ride by its current wait.
-  const ranked = results.filter(r => !r.closed).slice().sort((a, b) => a.wait - b.wait);
+  document.querySelector('.pulse-mood').textContent = ranked.length ? moodFor(score) : 'Closed';
   const renderBoard = (sel, rows) => {
     document.querySelector(sel).innerHTML = rows.length
       ? rows.map(r =>
