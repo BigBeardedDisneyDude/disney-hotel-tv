@@ -85,18 +85,21 @@ body{
 .flow-line.calm{stroke:var(--teal);stroke-width:2;stroke-dasharray:2 14;animation:flow 3.6s linear infinite}
 .flow-line.moderate{stroke:var(--gold);stroke-width:2.2;stroke-dasharray:3 12;animation:flow 2.4s linear infinite}
 .flow-line.busy{stroke:var(--ember);stroke-width:2.6;stroke-dasharray:4 9;animation:flow 1.4s linear infinite}
+.flow-line.closed{stroke:var(--mist-dim);stroke-width:1.4;stroke-dasharray:none;animation:none;opacity:.3}
 @keyframes flow{to{stroke-dashoffset:-160}}
 
 .node-glow{transform-box:fill-box;transform-origin:center}
 .node-glow.calm{fill:var(--teal);animation:breathe 4.2s ease-in-out infinite}
 .node-glow.moderate{fill:var(--gold);animation:breathe 2.8s ease-in-out infinite}
 .node-glow.busy{fill:var(--ember);animation:breathe 1.7s ease-in-out infinite}
+.node-glow.closed{fill:var(--mist-dim);animation:none;opacity:.18}
 .node-glow.hub{fill:var(--violet);animation:breathe 3.2s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:.25;transform:scale(.92)}50%{opacity:.6;transform:scale(1.08)}}
 
 .node-core.calm{fill:var(--teal)}
 .node-core.moderate{fill:var(--gold)}
 .node-core.busy{fill:var(--ember)}
+.node-core.closed{fill:var(--mist-dim)}
 .node-core.hub{fill:var(--gold)}
 .node-core{stroke:var(--night-deep);stroke-width:2}
 
@@ -199,21 +202,21 @@ footer.legend .tag.offline{color:var(--ember);border-color:rgba(255,106,69,.3)}
         </g>
         <!-- flowing overlays, same geometry -->
         <g>
-          <path class="flow-line calm" d="M578,540 Q580,650 573,737"/>
-          <path class="flow-line moderate" d="M578,540 Q500,500 427,528"/>
-          <path class="flow-line busy" d="M578,540 Q520,610 458,694"/>
-          <path class="flow-line busy" d="M578,540 Q588,450 591,355"/>
-          <path class="flow-line busy" d="M578,540 Q700,515 797,553"/>
-          <path class="flow-line moderate" d="M427,528 Q460,610 277,661"/>
-          <path class="flow-line busy" d="M277,661 Q360,695 458,694"/>
-          <path class="flow-line calm" d="M277,661 Q210,600 167,517"/>
-          <path class="flow-line moderate" d="M167,517 C70,440 40,260 258,196"/>
-          <path class="flow-line moderate" d="M427,528 Q320,350 258,196"/>
-          <path class="flow-line moderate" d="M591,355 C680,320 720,190 621,86"/>
-          <path class="flow-line moderate" d="M427,528 Q480,430 591,355"/>
-          <path class="flow-line busy" d="M797,553 Q680,430 591,355"/>
-          <path class="flow-line moderate" d="M591,355 C480,330 380,260 258,196"/>
-          <path class="flow-line busy" d="M797,553 C760,380 730,200 621,86"/>
+          <path class="flow-line calm" data-a="hub" data-b="mainstreet" d="M578,540 Q580,650 573,737"/>
+          <path class="flow-line moderate" data-a="hub" data-b="frontier" d="M578,540 Q500,500 427,528"/>
+          <path class="flow-line busy" data-a="hub" data-b="advent" d="M578,540 Q520,610 458,694"/>
+          <path class="flow-line busy" data-a="hub" data-b="fantasy" d="M578,540 Q588,450 591,355"/>
+          <path class="flow-line busy" data-a="hub" data-b="tomorrow" d="M578,540 Q700,515 797,553"/>
+          <path class="flow-line moderate" data-a="frontier" data-b="nos" d="M427,528 Q460,610 277,661"/>
+          <path class="flow-line busy" data-a="nos" data-b="advent" d="M277,661 Q360,695 458,694"/>
+          <path class="flow-line calm" data-a="nos" data-b="bayou" d="M277,661 Q210,600 167,517"/>
+          <path class="flow-line moderate" data-a="bayou" data-b="galaxy" d="M167,517 C70,440 40,260 258,196"/>
+          <path class="flow-line moderate" data-a="frontier" data-b="galaxy" d="M427,528 Q320,350 258,196"/>
+          <path class="flow-line moderate" data-a="fantasy" data-b="toontown" d="M591,355 C680,320 720,190 621,86"/>
+          <path class="flow-line moderate" data-a="frontier" data-b="fantasy" d="M427,528 Q480,430 591,355"/>
+          <path class="flow-line busy" data-a="tomorrow" data-b="fantasy" d="M797,553 Q680,430 591,355"/>
+          <path class="flow-line moderate" data-a="fantasy" data-b="galaxy" d="M591,355 C480,330 380,260 258,196"/>
+          <path class="flow-line busy" data-a="tomorrow" data-b="toontown" d="M797,553 C760,380 730,200 621,86"/>
         </g>
 
         <!-- Central Plaza / the hub -->
@@ -436,8 +439,9 @@ async function refreshLive(){
     return { ...ref, wait, live, closed, ratio, state: live ? stateFor(ratio) : null };
   });
 
-  // Nodes: swap the calm/moderate/busy class, rewrite the caption, and
-  // resize its backing chip to fit the new text exactly.
+  // Nodes: swap the calm/moderate/busy/closed class, rewrite the caption,
+  // and resize its backing chip to fit the new text exactly.
+  const landState = {};
   results.forEach(r => {
     const g = document.querySelector(`[data-land="${r.land}"]`);
     if (!g) return;
@@ -445,8 +449,11 @@ async function refreshLive(){
     const core = g.querySelector('.node-core');
     const label = g.querySelector('.ride-label');
     const chip = g.querySelector('.chip-bg');
-    const state = r.state || ['calm','moderate','busy'].find(c => glow.classList.contains(c)) || 'moderate';
-    ['calm','moderate','busy'].forEach(c => { glow.classList.remove(c); core.classList.remove(c); });
+    const state = r.closed
+      ? 'closed'
+      : r.state || ['calm','moderate','busy'].find(c => glow.classList.contains(c)) || 'moderate';
+    landState[r.land] = state;
+    ['calm','moderate','busy','closed'].forEach(c => { glow.classList.remove(c); core.classList.remove(c); });
     glow.classList.add(state);
     core.classList.add(state);
     label.textContent = r.closed
@@ -457,6 +464,21 @@ async function refreshLive(){
     const cx = parseFloat(g.getAttribute('data-cx'));
     chip.setAttribute('width', bb.width + pad * 2);
     chip.setAttribute('x', cx - bb.width / 2 - pad);
+  });
+
+  // Flow lines: each path connects two lands (or the hub, which has no
+  // state of its own). A path is "closed" if either real land endpoint is
+  // closed — a closed ride isn't a slow walkway, there's just no flow at
+  // all — otherwise it takes the busier of its two endpoints' states.
+  const stateRank = { calm: 0, moderate: 1, busy: 2 };
+  document.querySelectorAll('.flow-line').forEach(line => {
+    const ends = [line.dataset.a, line.dataset.b].filter(l => l !== 'hub');
+    const states = ends.map(l => landState[l] || 'moderate');
+    const combined = states.includes('closed')
+      ? 'closed'
+      : states.reduce((worst, s) => stateRank[s] > stateRank[worst] ? s : worst, 'calm');
+    ['calm','moderate','busy','closed'].forEach(c => line.classList.remove(c));
+    line.classList.add(combined);
   });
 
   // Park Pulse score: average live/typical ratio, scaled so "exactly typical
@@ -471,9 +493,11 @@ async function refreshLive(){
   // Calmest / busiest: rank every open reference ride by its current wait.
   const ranked = results.filter(r => !r.closed).slice().sort((a, b) => a.wait - b.wait);
   const renderBoard = (sel, rows) => {
-    document.querySelector(sel).innerHTML = rows.map(r =>
-      `<li><span class="ride-name">${r.name}</span><span class="ride-wait">${r.wait} min${r.live ? '' : ' (est.)'}</span></li>`
-    ).join('');
+    document.querySelector(sel).innerHTML = rows.length
+      ? rows.map(r =>
+          `<li><span class="ride-name">${r.name}</span><span class="ride-wait">${r.wait} min${r.live ? '' : ' (est.)'}</span></li>`
+        ).join('')
+      : `<li><span class="ride-name" style="color:var(--mist-dim)">Park looks closed right now &mdash; no rides reporting open</span></li>`;
   };
   renderBoard('.col.calmest ul', ranked.slice(0, 3));
   renderBoard('.col.busiest ul', ranked.slice(-3).reverse());
