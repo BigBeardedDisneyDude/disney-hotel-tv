@@ -13,6 +13,9 @@
 -- below was dropped and replaced by two season-partial indexes
 -- (idx_wait_times_prune_regular, idx_wait_times_prune_special) in
 -- 20261230060000_fix_prune_waits_timeout.sql, to fix prune-waits timing out.
+-- A season-agnostic idx_wait_times_recent was then added back in
+-- 20270101160500_add_wait_times_recent_index.sql for "latest row" queries
+-- that don't filter by season (those two partial indexes don't cover them).
 -- Rebuild order: apply this file, then `supabase db push`.
 
 -- ---------------------------------------------------------------------------
@@ -42,6 +45,12 @@ create index idx_wait_times_prune_regular
   on public.wait_times using btree (recorded_at) where season = 'regular';
 create index idx_wait_times_prune_special
   on public.wait_times using btree (recorded_at) where season <> 'regular';
+
+-- idx_wait_times_recent added 2027-01-01 — see
+-- 20270101160500_add_wait_times_recent_index.sql. Covers "latest row"
+-- queries with no season filter (the two partial indexes above don't).
+create index idx_wait_times_recent
+  on public.wait_times using btree (recorded_at desc) include (park);
 
 alter table public.wait_times enable row level security;
 
